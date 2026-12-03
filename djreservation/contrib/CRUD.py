@@ -9,7 +9,7 @@ Free as freedom will be 26/8/2016
 from __future__ import unicode_literals
 from django.views.generic.list import ListView
 from django.views.generic.edit import CreateView, DeleteView, UpdateView
-from django.conf.urls import url
+from django.urls import re_path
 from django.contrib.auth.decorators import login_required
 from django.urls.base import reverse_lazy
 from django.utils.decorators import method_decorator
@@ -115,10 +115,10 @@ class ObjectView(object):
 
     def get_urls(self):
         return [
-            url(r"^list$", self.list, name="objectview_list"),
-            url(r"^create$", self.create, name="objectview_create"),
-            url(r"^edit/(?P<pk>\d+)$", self.edit, name="objectview_update"),
-            url(r"^delete/(?P<pk>\d+)$", self.delete,
+            re_path(r"^list$", self.list, name="objectview_list"),
+            re_path(r"^create$", self.create, name="objectview_create"),
+            re_path(r"^edit/(?P<pk>\d+)$", self.edit, name="objectview_update"),
+            re_path(r"^delete/(?P<pk>\d+)$", self.delete,
                 name="objectview_delete"),
         ]
 

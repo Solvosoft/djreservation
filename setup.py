@@ -3,17 +3,18 @@ import os
 
 CLASSIFIERS = [
     'Environment :: Web Environment',
-	'Framework :: Django',
-	'Framework :: Django :: 1.10',
+    'Framework :: Django',
+    'Framework :: Django :: 5.2',
+    'Framework :: Django :: 6.0',
     'Intended Audience :: Developers',
     'License :: OSI Approved :: GNU General Public License v3 (GPLv3)',
     'Operating System :: OS Independent',
     'Programming Language :: Python',
-    'Programming Language :: Python :: 3.5',
+    'Programming Language :: Python :: 3',
     'Topic :: Internet :: WWW/HTTP',
     'Topic :: Internet :: WWW/HTTP :: Dynamic Content',
-	'Topic :: Software Development :: Libraries :: Python Modules',
-	'Development Status :: 4 - Beta',
+    'Topic :: Software Development :: Libraries :: Python Modules',
+    'Development Status :: 4 - Beta',
 ]
 
 README = open(os.path.join(os.path.dirname(__file__), 'README.rst')).read()
@@ -27,7 +28,7 @@ setup(
     author='Luis Zarate',
     author_email='luis.zarate@solvosoft.com',
     name='django-reservation',
-    version='0.2.10',
+    version='0.3.0',
     description='Powerful and dinamic reservation system in django.',
     long_description=README,
     url='https://github.com/luisza/djreservation',
@@ -35,10 +36,10 @@ setup(
     platforms=['OS Independent'],
     classifiers=CLASSIFIERS,
     install_requires=[
-        'setuptools',
-        'django>=3.2',
+        'django>=5.2',
     ],
-    packages=find_packages(),
+    packages=find_packages(include=['djreservation', 'djreservation.*']),
+    python_requires='>=3.10',
     include_package_data=True,
     zip_safe=False
 )

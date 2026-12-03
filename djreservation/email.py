@@ -7,11 +7,15 @@ Free as freedom will be 3/9/2016
 '''
 
 from __future__ import unicode_literals
+import logging
+
 from .models import Reservation
 from django.core.mail import send_mail
 from django.utils.translation import gettext_lazy as _
 from django.template.loader import render_to_string
 from django.conf import settings
+
+logger = logging.getLogger(__name__)
 
 BUILDING = Reservation.BUILDING
 REQUESTED = Reservation.REQUESTED
@@ -27,14 +31,20 @@ def send_html_email(subject, template, context=None):
     reservation = context['reservation']
     message = render_to_string(template,
                                context)
-    send_mail(
-        subject=subject,
-        message=_('Please, use an email with html support'),
-        from_email=settings.DEFAULT_FROM_EMAIL,
-        recipient_list=[reservation.user.email],
-        fail_silently=True,
-        html_message=message
-    )
+    try:
+        send_mail(
+            subject=subject,
+            message=_('Please, use an email with html support'),
+            from_email=settings.DEFAULT_FROM_EMAIL,
+            recipient_list=[reservation.user.email],
+            html_message=message
+        )
+    except OSError:
+        # What fail_silently (deprecated in Django 6.1) ignored in the SMTP
+        # backend: SMTPException is an OSError. A reservation is not lost
+        # because the mail server is down.
+        logger.exception("The email of the reservation %s was not sent",
+                         reservation.pk)
 
 
 def email_requested(reservation, user):

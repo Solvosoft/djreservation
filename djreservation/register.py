@@ -8,7 +8,7 @@ Free as freedom will be 2/9/2016
 
 from __future__ import unicode_literals
 from djreservation.views import ProductReservationView
-from django.conf.urls import url
+from django.urls import re_path
 
 
 class ModelsRegistered(object):
@@ -36,7 +36,7 @@ class ModelsRegistered(object):
             appname = view.base_model._meta.app_label
             modelname = view.base_model.__class__.__name__
             dev.append(
-                url("regProduct/%s/%s/(?P<modelpk>)\d+$" % (
+                re_path(r"regProduct/%s/%s/(?P<modelpk>\d+)$" % (
                     appname, modelname),
                     self.views[i].as_view(),
                     name="reserve_product_%s_%s" % (
