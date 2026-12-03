@@ -21,9 +21,10 @@
 		{% for product in reservation.product_set.all %}
   			<li class="list-group-item">
   				{{product}}
-<a href="{% url 'delete_product_reservation' product.pk%}" style="position: absolute;right: 15px;" >
-  <span class="glyphicon glyphicon-remove" aria-hidden="true"></span>
-</a>
+<form method="post" action="{% url 'delete_product_reservation' product.pk %}" style="position: absolute;right: 15px;top: 5px;">
+  {% csrf_token %}
+  <button type="submit" class="btn btn-link" aria-label="{% trans 'Delete' %}"><span class="glyphicon glyphicon-remove" aria-hidden="true"></span></button>
+</form>
   			</li>
   			{% empty %}
   			<li class="list-group-item">

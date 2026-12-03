@@ -1,3 +1,5 @@
+from django.contrib.auth.decorators import login_required
+from django.contrib.auth.mixins import LoginRequiredMixin
 from django.shortcuts import render, get_object_or_404,\
     redirect
 from django.views.generic.edit import CreateView
@@ -5,6 +7,8 @@ from .models import Product, Reservation, ReservationToken
 from .forms import ProductForm, ReservationForm
 from django.http.response import HttpResponseRedirect, Http404
 from django.urls import reverse
+from django.utils.http import url_has_allowed_host_and_scheme
+from django.views.decorators.http import require_POST
 
 from django.utils.translation import gettext_lazy as _
 from .email import send_reservation_email
@@ -18,11 +22,15 @@ from .settings import (END_RESERVATION_DATETIME,
 
 def get_base_url(request):
     protocol = request.is_secure() and 'https://' or 'http://'
-    domain = request.META['HTTP_HOST']
-    return protocol + domain
+    return protocol + request.get_host()
 
 
-class ReservationList(ListView):
+def set_reservation_cookie(request, response, value):
+    response.set_cookie("reservation", value, httponly=True, samesite="Lax",
+                        secure=request.is_secure())
+
+
+class ReservationList(LoginRequiredMixin, ListView):
     model = Reservation
     paginate_by = 10
 
@@ -33,19 +41,22 @@ class ReservationList(ListView):
         return queryset
 
 
-class CreateReservation(CreateView):
+class CreateReservation(LoginRequiredMixin, CreateView):
     model = Reservation
     form_class = ReservationForm
     success_url = "/"
 
     def get_success_url(self):
-        if self.request.GET.get('next'):
-            return self.request.GET.get('next')
+        next_url = self.request.GET.get('next')
+        if next_url and url_has_allowed_host_and_scheme(
+                next_url, allowed_hosts={self.request.get_host()},
+                require_https=self.request.is_secure()):
+            return next_url
         return super(CreateReservation, self).get_success_url()
 
     def get_success_view(self):
         response = HttpResponseRedirect(self.get_success_url())
-        response.set_cookie("reservation", str(self.object.pk))
+        set_reservation_cookie(self.request, response, str(self.object.pk))
         return response
 
     def get_form_class(self):
@@ -69,6 +80,7 @@ class CreateReservation(CreateView):
         return self.get_success_view()
 
 
+@login_required
 def finish_reservation(request):
     if not hasattr(request, 'reservation'):
         raise Http404(_("No reservation object started"))
@@ -86,7 +98,7 @@ def finish_reservation(request):
         send_reservation_email(reservation, request.user)
         response = render(
             request, 'djreservation/reservation_finished.html')
-        response.set_cookie("reservation", "0")
+        set_reservation_cookie(request, response, "0")
         messages.success(request, _('Reservation finised'))
     return response
 
@@ -250,8 +262,12 @@ class ProductReservationView(CreateView):
         return CreateView.post(self, request, *args, **kwargs)
 
 
+@login_required
+@require_POST
 def deleteProduct(request, pk):
-    product = get_object_or_404(Product, pk=pk)
+    product = get_object_or_404(
+        Product, pk=pk, reservation__user=request.user,
+        reservation__status=Reservation.BUILDING)
     product.delete()
     messages.success(request, _('Product deleted successful'))
     return redirect(reverse("finish_reservation"))

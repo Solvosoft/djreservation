@@ -63,17 +63,79 @@ class ReservationTests(TestCase):
             self.assertEqual(reservation.status, Reservation.ACCEPTED)
             Reservation.objects.update(status=Reservation.REQUESTED)
 
-    def test_list_delete_product_and_admin(self):
-        reservation = self.make(status=Reservation.REQUESTED)
-        product = Product.objects.create(
+    def make_product(self, reservation):
+        return Product.objects.create(
             reservation=reservation, amount=1, amount_field="pk",
             content_type=ContentType.objects.get_for_model(self.user),
             object_id=self.user.pk)
+
+    def login_other(self):
+        self.client.force_login(
+            get_user_model().objects.create_user("other"))
+
+    def test_delete_product(self):
+        reservation = self.make()
+        product = self.make_product(reservation)
+        url = reverse("delete_product_reservation", args=[product.pk])
+        self.client.cookies["reservation"] = str(reservation.pk)
+        self.assertContains(
+            self.client.get(reverse("finish_reservation")), url)
+        self.assertEqual(self.client.get(url).status_code, 405)
+        self.client.logout()
+        self.assertEqual(self.client.post(url).status_code, 302)
+        self.login_other()
+        self.assertEqual(self.client.post(url).status_code, 404)
+        self.client.force_login(self.user)
+        Reservation.objects.update(status=Reservation.ACCEPTED)
+        self.assertEqual(self.client.post(url).status_code, 404)
+        self.assertTrue(Product.objects.exists())
+        Reservation.objects.update(status=Reservation.BUILDING)
+        self.client.cookies["reservation"] = str(reservation.pk)
+        self.assertRedirects(self.client.post(url),
+                             reverse("finish_reservation"))
+        self.assertFalse(Product.objects.exists())
+
+    def test_the_cookie_is_not_trusted(self):
+        url = reverse("finish_reservation")
+        mine = self.make()
+        requested = self.make(status=Reservation.ACCEPTED)
+        for value, status in ((mine.pk, 200), (requested.pk, 404), (0, 404),
+                              ("x", 404), ("9" * 40, 404)):
+            self.client.cookies["reservation"] = str(value)
+            self.assertEqual(self.client.get(url).status_code, status, value)
+        self.client.logout()
+        self.client.cookies["reservation"] = str(mine.pk)
+        self.assertEqual(self.client.post(url).status_code, 302)
+        self.login_other()
+        self.client.cookies["reservation"] = str(mine.pk)
+        self.assertEqual(self.client.post(url).status_code, 404)
+        mine.refresh_from_db()
+        self.assertEqual(mine.status, Reservation.BUILDING)
+
+    def test_anonymous_goes_to_login(self):
+        self.client.logout()
+        for name in ("add_user_reservation", "reservation_list",
+                     "finish_reservation"):
+            self.assertEqual(self.client.get(reverse(name)).status_code, 302)
+
+    def test_next_stays_in_the_site(self):
+        for next_url, expected in (("/there", "/there"),
+                                   ("https://evil.example/", "/"),
+                                   ("//evil.example/", "/"),
+                                   ("javascript:alert(1)", "/")):
+            response = self.client.post(
+                reverse("add_user_reservation") + "?next=" + next_url, {
+                    "reserved_start_date": "2030-01-01 10:00",
+                    "reserved_end_date": "2030-01-02 10:00"})
+            self.assertEqual(response.headers["Location"], expected)
+            self.assertTrue(response.cookies["reservation"]["httponly"])
+            del self.client.cookies["reservation"]
+
+    def test_list_and_admin(self):
+        reservation = self.make(status=Reservation.REQUESTED)
+        self.make_product(reservation)
         for url in (reverse("reservation_list"),
                     reverse("admin:djreservation_reservation_changelist"),
                     reverse("admin:djreservation_reservation_change",
                             args=[reservation.pk])):
             self.assertEqual(self.client.get(url).status_code, 200, url)
-        self.client.get(reverse("delete_product_reservation",
-                                args=[product.pk]))
-        self.assertFalse(Product.objects.exists())

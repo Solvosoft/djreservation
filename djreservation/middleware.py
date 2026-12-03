@@ -19,14 +19,16 @@ class ReservationMiddleware(object):
     def __call__(self, request):
         # Code to be executed for each request before
         # the view (and later middleware) are called.
-        if request.COOKIES.get('reservation'):
-            try:
-                reservation = Reservation.objects.get(
-                    pk=request.COOKIES.get('reservation')
-                )
-                setattr(request, "reservation", reservation)
-            except:
-                pass
+        pk = request.COOKIES.get('reservation', '')
+        # The cookie is only a hint: the reservation has to be of the user
+        # and not be requested yet.
+        if pk.isascii() and pk.isdigit():
+            user = getattr(request, 'user', None)
+            if user is not None and user.is_authenticated:
+                reservation = Reservation.objects.filter(
+                    pk=pk, user=user, status=Reservation.BUILDING).first()
+                if reservation is not None:
+                    request.reservation = reservation
 
         response = self.get_response(request)
 
