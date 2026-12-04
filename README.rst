@@ -52,13 +52,17 @@ Set 'djreservation.middleware.ReservationMiddleware' in MIDDLEWARE
 		'djreservation.middleware.ReservationMiddleware'
 	]
 
-Configure your email settings
+Configure your email settings (``MAILERS`` since Django 6.1, ``EMAIL_HOST`` and ``EMAIL_PORT`` before)
 
 .. code:: python
 
 	DEFAULT_FROM_EMAIL = "mail@example.com"
-	EMAIL_HOST = "localhost"
-	EMAIL_PORT = "1025"
+	MAILERS = {
+		"default": {
+			"BACKEND": "django.core.mail.backends.smtp.EmailBackend",
+			"OPTIONS": {"host": "localhost", "port": 1025},
+		},
+	}
 
 
 

@@ -32,13 +32,19 @@ Set 'djreservation.middleware.ReservationMiddleware' in MIDDLEWARE
 .. note:: Middleware is not necesary if you just use `SimpleProductReservation`
 
 
-Configure your email settings
+Configure your email settings. Since Django 6.1 use MAILERS:
 
 .. code:: python
 
 	DEFAULT_FROM_EMAIL = "mail@example.com"
-	EMAIL_HOST = "localhost"
-	EMAIL_PORT = "1025"
+	MAILERS = {
+		"default": {
+			"BACKEND": "django.core.mail.backends.smtp.EmailBackend",
+			"OPTIONS": {"host": "localhost", "port": 1025},
+		},
+	}
+
+With Django 5.2 and 6.0 use ``EMAIL_HOST`` and ``EMAIL_PORT`` instead.
 
 
 

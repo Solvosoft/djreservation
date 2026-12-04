@@ -17,6 +17,15 @@ Check when upgrading
 - The available amount subtracts what other reservations hold for the same dates (see "Available amount" in the documentation).
 - Finishing a reservation sends one email instead of two; ``loaddata`` sends none.
 
+- Django 6.1 asks for ``MAILERS`` to send email; the installation docs show it.
+
+Packaging
+---------
+
+- ``pyproject.toml`` (hatchling) instead of ``setup.py``; the license is ``GPL-3.0-or-later``.
+- The tests are not in the package anymore.
+- Published from GitHub Actions with Trusted Publishing when a tag is pushed.
+
 Fixed
 -----
 

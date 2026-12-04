@@ -16,11 +16,11 @@ from django.urls import include, path, reverse
 from django.utils import timezone, translation
 from django.utils.http import urlencode
 
-from .forms import ProductForm
-from .models import Product, Reservation, ReservationToken
-from .product_manager import returned_reservation
-from .register import ModelsRegistered
-from .views import (ProductReservationView, SimpleProductReservation,
+from djreservation.forms import ProductForm
+from djreservation.models import Product, Reservation, ReservationToken
+from djreservation.product_manager import returned_reservation
+from djreservation.register import ModelsRegistered
+from djreservation.views import (ProductReservationView, SimpleProductReservation,
                     update_reservation_by_token)
 
 # The reserved objects of these tests are content types: any model with a

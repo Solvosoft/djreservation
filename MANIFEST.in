@@ -1,7 +1,0 @@
-include README.rst
-include CHANGES.rst
-include LICENSE
-include requirements.txt
-recursive-include djreservation *
-graft djreservation/locale
-global-exclude *.py[cod] __pycache__

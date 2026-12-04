@@ -1,0 +1,58 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "django-reservation"
+# The only place of the version: the docs and the release read it from here.
+version = "0.3.0"
+description = "Powerful and dynamic reservation system in Django."
+readme = {file = "README.rst", content-type = "text/x-rst"}
+license = "GPL-3.0-or-later"
+license-files = ["LICENSE"]
+requires-python = ">=3.10"
+authors = [{name = "Luis Zarate", email = "luis.zarate@solvosoft.com"}]
+# Only a minimum: the classifiers say the versions that the CI tests.
+dependencies = ["Django>=5.2"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Web Environment",
+    "Framework :: Django",
+    "Framework :: Django :: 5.2",
+    "Framework :: Django :: 6.0",
+    "Framework :: Django :: 6.1",
+    "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Internet :: WWW/HTTP",
+    "Topic :: Internet :: WWW/HTTP :: Dynamic Content",
+    "Topic :: Software Development :: Libraries :: Python Modules",
+]
+
+[project.urls]
+Homepage = "https://github.com/Solvosoft/djreservation"
+Documentation = "https://djreservation.readthedocs.io/"
+Changelog = "https://github.com/Solvosoft/djreservation/blob/master/CHANGES.rst"
+Issues = "https://github.com/Solvosoft/djreservation/issues"
+
+[tool.hatch.build.targets.wheel]
+# Everything in the package: code, migrations, templates, static and locale.
+packages = ["djreservation"]
+
+[tool.hatch.build.targets.sdist]
+include = [
+    "/djreservation",
+    "/tests",
+    "/docs",
+    "/CHANGES.rst",
+    "/CONTRIBUTING.rst",
+    "/README.rst",
+    "/tox.ini",
+]

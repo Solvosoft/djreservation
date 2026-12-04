@@ -4,6 +4,12 @@ on:
   push:
     branches: [master]
   pull_request:
+  # Every week, to know of a new Django before the users do.
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+  # The release runs it before publishing.
+  workflow_call:
 
 permissions:
   contents: read
@@ -26,5 +32,21 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python }}
+      - run: python -m pip install tox
+      - run: tox run -e ${{ matrix.envs }}
+
+  # Warns and does not block: a failure here is work for the next Django.
+  next-django:
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        envs: [py314-djpre, py314-djmain]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
       - run: python -m pip install tox
       - run: tox run -e ${{ matrix.envs }}
