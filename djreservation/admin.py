@@ -39,7 +39,7 @@ class ReservationAdmin(admin.ModelAdmin):
     list_display = [
         'user', 'status', "reserved_start_date", "reserved_end_date"]
     list_filter = ['status']
-    search_fields = ['user__firstname', "user__lastname"]
+    search_fields = ["user__first_name", "user__last_name"]
     inlines = [ObservationInline]
     date_hierarchy = 'reserved_start_date'
     fieldsets = (

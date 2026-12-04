@@ -1,4 +1,5 @@
 import importlib
+import uuid
 from datetime import timedelta
 from smtplib import SMTPServerDisconnected
 from unittest import mock
@@ -7,16 +8,18 @@ from django.contrib.auth import get_user_model
 from django.contrib.contenttypes.models import ContentType
 from django.core import mail
 from django.core.management import call_command
-from django.http import HttpResponse
-from django.test import TestCase, override_settings
+from django.http import Http404, HttpResponse
+from django.test import RequestFactory, TestCase, override_settings
 from django.urls import include, path, reverse
 from django.utils import timezone
 from django.utils.http import urlencode
 
-from .models import Product, Reservation
+from .forms import ProductForm
+from .models import Product, Reservation, ReservationToken
 from .product_manager import returned_reservation
 from .register import ModelsRegistered
-from .views import ProductReservationView, SimpleProductReservation
+from .views import (ProductReservationView, SimpleProductReservation,
+                    update_reservation_by_token)
 
 # The reserved objects of these tests are content types: any model with a
 # number is enough.
@@ -184,6 +187,52 @@ class ReservationTests(TestCase):
         target.refresh_from_db()
         self.assertEqual(target.object_id, before + 1)
 
+    def test_token_changes_the_status(self):
+        # The urls of the token only exist with DJRESERVATION_TOKENIZE.
+        for status in (Reservation.ACCEPTED, Reservation.DENIED):
+            mail.outbox.clear()
+            reservation = self.make(status=Reservation.REQUESTED)
+            product = self.make_product(reservation)
+            token = ReservationToken.objects.create(reservation=reservation)
+            request = RequestFactory().get("/")
+            with mock.patch("djreservation.views.messages"):
+                for wrong in ((uuid.uuid4(), str(status)), (token.token, "9")):
+                    with self.assertRaises(Http404):
+                        update_reservation_by_token(
+                            request, str(reservation.pk), *wrong)
+                response = update_reservation_by_token(
+                    request, str(reservation.pk), str(token.token),
+                    str(status))
+            self.assertEqual(response.status_code, 302)
+            reservation.refresh_from_db()
+            product.refresh_from_db()
+            self.assertEqual(reservation.status, status)
+            self.assertEqual(product.borrowed, status == Reservation.ACCEPTED)
+            self.assertEqual(len(mail.outbox), 1)
+            self.assertFalse(ReservationToken.objects.exists())
+
+    def test_admin_search(self):
+        self.user.first_name = "Ana"
+        self.user.save()
+        self.make(status=Reservation.REQUESTED)
+        url = reverse("admin:djreservation_reservation_changelist")
+        for text, count in (("ana", 1), ("nobody", 0)):
+            response = self.client.get(url, {"q": text})
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.context["cl"].result_count, count)
+
+    def test_product_form_with_wrong_amounts(self):
+        for amount in ("", "x", "0", "-1", "6", "nan", "inf"):
+            form = ProductForm({"amount": amount, "model_instance": "1",
+                                "available_amount": "999"},
+                               initial={"available_amount": 5})
+            self.assertFalse(form.is_valid(), amount)
+        self.assertFalse(ProductForm({"amount": "1", "model_instance": "1",
+                                      "available_amount": "999"}).is_valid())
+        self.assertTrue(ProductForm({"amount": "5", "model_instance": "1"},
+                                    initial={"available_amount": 5}
+                                    ).is_valid())
+
 
 @override_settings(ROOT_URLCONF=tuple(get_urlpatterns()))
 class ProductViewsTests(TestCase):
@@ -276,3 +325,24 @@ class ProductViewsTests(TestCase):
         self.assertEqual(Reservation.objects.get().status,
                          Reservation.REQUESTED)
         self.assertEqual(len(mail.outbox), 1)
+
+    def test_the_available_amount_is_not_of_the_client(self):
+        self.start_reservation()
+        data = dict(self.data, amount=self.item.pk + 1, available_amount=9999,
+                    reserved_start_date="2030-01-01 10:00",
+                    reserved_end_date="2030-01-02 10:00")
+        for url in (self.url, reverse("product_no_pk"),
+                    reverse("simple", args=[self.item.pk])):
+            response = self.client.post(url, data)
+            self.assertContains(
+                response, "You requested more than product available")
+        self.assertFalse(Product.objects.exists())
+        self.assertEqual(Reservation.objects.count(), 1)
+
+    def test_simple_reservation_without_amount(self):
+        response = self.client.post(
+            reverse("simple", args=[self.item.pk]),
+            {"reserved_start_date": "2030-01-01 10:00",
+             "reserved_end_date": "2030-01-02 10:00"})
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(Reservation.objects.exists())

@@ -124,9 +124,6 @@ class SimpleProductReservation(LoginRequiredMixin, CreateView):
         if self.max_amount_field and hasattr(instance, self.max_amount_field):
             self.product_form.initial['available_amount'] = getattr(
                 instance, self.max_amount_field)
-            if post_context:
-                self.product_form.fields['available_amount'].value = getattr(
-                    instance, self.max_amount_field)
         return self.product_form
 
     def get_context_data(self, **kwargs):
@@ -286,13 +283,14 @@ def deleteProduct(request, pk):
 def update_reservation_by_token(request, pk, token, status):
     token_reservation = get_object_or_404(ReservationToken, reservation=pk,
                                           token=token)
+    status = int(status)
     status_available = list(dict(Reservation.STATUS).keys())
-    if int(status) not in status_available:
+    if status not in status_available:
         raise Http404()
 
     reservation = token_reservation.reservation
 
-    if int(status) == Reservation.ACCEPTED:
+    if status == Reservation.ACCEPTED:
         reservation.product_set.all().update(borrowed=True)
     reservation.status = status
     reservation.save()
