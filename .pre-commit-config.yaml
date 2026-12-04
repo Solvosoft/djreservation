@@ -1,0 +1,20 @@
+# pre-commit install; the CI runs it too.
+exclude: /migrations/
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: check-merge-conflict
+      - id: check-toml
+      - id: check-yaml
+  - repo: https://github.com/adamchainz/django-upgrade
+    rev: "1.33.0"
+    hooks:
+      - id: django-upgrade
+        # The minimum Django of pyproject.toml.
+        args: [--target-version, "5.2"]
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.6
+    hooks:
+      - id: ruff-check
+        args: [--fix]

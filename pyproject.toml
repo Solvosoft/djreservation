@@ -56,3 +56,13 @@ include = [
     "/README.rst",
     "/tox.ini",
 ]
+
+[tool.ruff]
+target-version = "py310"
+extend-exclude = ["migrations"]
+
+[tool.ruff.lint]
+# Errors, bugbear, Django and pyupgrade (the Python of requires-python).
+select = ["F", "B", "DJ", "UP"]
+# %-formatting stays: it is the one of the translated messages.
+ignore = ["UP031"]

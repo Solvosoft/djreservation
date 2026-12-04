@@ -6,5 +6,6 @@ class DjreservationConfig(AppConfig):
     default_auto_field = 'django.db.models.BigAutoField'
 
     def ready(self):
-        import djreservation.signals
+        # Connects the signals that send the emails.
+        import djreservation.signals  # noqa: F401
         AppConfig.ready(self)

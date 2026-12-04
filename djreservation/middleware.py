@@ -1,4 +1,3 @@
-# encoding: utf-8
 
 '''
 Free as freedom will be 2/9/2016
@@ -6,11 +5,10 @@ Free as freedom will be 2/9/2016
 @author: luisza
 '''
 
-from __future__ import unicode_literals
 from djreservation.models import Reservation
 
 
-class ReservationMiddleware(object):
+class ReservationMiddleware:
 
     def __init__(self, get_response):
         self.get_response = get_response

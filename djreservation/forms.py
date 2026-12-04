@@ -1,4 +1,3 @@
-# encoding: utf-8
 
 '''
 Free as freedom will be 2/9/2016
@@ -6,7 +5,6 @@ Free as freedom will be 2/9/2016
 @author: luisza
 '''
 
-from __future__ import unicode_literals
 
 from django import forms
 from django.utils.translation import gettext_lazy as _
@@ -21,12 +19,11 @@ class ReservationForm(forms.ModelForm):
             if hasattr(self.request, "reservation"):
                 raise forms.ValidationError(
                     _("You can not create reservation with active reservation"))
-            cleaned_data = super(ReservationForm, self).clean()
+        return super().clean()
 
     class Meta:
         model = Reservation
-        fields = '__all__'
-        exclude = ['user', 'status']
+        fields = ['reserved_start_date', 'reserved_end_date']
 
 
 class ProductForm(forms.ModelForm):
@@ -37,7 +34,7 @@ class ProductForm(forms.ModelForm):
                                         disabled=True)
 
     def clean(self):
-        cleaned_data = super(ProductForm, self).clean()
+        cleaned_data = super().clean()
 
         amount = cleaned_data.get('amount')
         available_amount = cleaned_data.get('available_amount')

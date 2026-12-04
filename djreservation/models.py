@@ -7,8 +7,7 @@ from django.contrib.contenttypes.fields import GenericForeignKey
 from django.utils.translation import gettext_lazy as _
 import uuid
 
-auth_user = settings.AUTH_USER_MODEL if getattr(
-    settings, "AUTH_USER_MODEL") else User
+auth_user = settings.AUTH_USER_MODEL if settings.AUTH_USER_MODEL else User
 
 
 class Reservation(models.Model):
@@ -52,6 +51,9 @@ class Product(models.Model):
     object_id = models.PositiveIntegerField()
     content_object = GenericForeignKey('content_type', 'object_id')
 
+    def __str__(self):
+        return "%.2f ) %s" % (self.amount, self.content_object)
+
     @property
     def available_amount(self):
         return getattr(self.content_object, self.amount_field)
@@ -61,16 +63,19 @@ class Product(models.Model):
         amount_now = self.available_amount
         return amount_now - self.amount
 
-    def __str__(self):
-        return "%.2f ) %s" % (self.amount, self.content_object)
-
 
 class Observation(models.Model):
     reservation = models.ForeignKey(Reservation, on_delete=models.CASCADE)
     text = models.TextField()
+
+    def __str__(self):
+        return self.text
 
 
 class ReservationToken(models.Model):
     reservation = models.ForeignKey(Reservation, on_delete=models.CASCADE)
     token = models.UUIDField(default=uuid.uuid4, editable=False)
     base_url = models.URLField(default="http://localhost:8000")
+
+    def __str__(self):
+        return "%s: %s" % (self.reservation_id, self.token)

@@ -1,11 +1,8 @@
 from django.contrib import admin
-from django.contrib.contenttypes.admin import GenericTabularInline
 from django.template.loader import render_to_string
-from django.utils.html import format_html_join
 from django.utils.safestring import mark_safe
 
-from .email import send_reservation_email
-from .models import Reservation, Observation, Product
+from .models import Reservation, Observation
 from .product_manager import proccess_reservation
 
 # Register your models here.
@@ -32,6 +29,7 @@ def different(l1, l2):
     return l1 + l2
 
 
+@admin.register(Reservation)
 class ReservationAdmin(admin.ModelAdmin):
     readonly_fields = ["user", "updated_datetime",
                        "list_of_products"]
@@ -65,6 +63,9 @@ class ReservationAdmin(admin.ModelAdmin):
         queryset = queryset.exclude(status=Reservation.BUILDING)
         return queryset
 
+    @admin.display(
+        description="list of products"
+    )
     def list_of_products(self, instance):
 
         return mark_safe(render_to_string(
@@ -72,7 +73,6 @@ class ReservationAdmin(admin.ModelAdmin):
             {"instance": instance}
         ))
 
-    list_of_products.short_description = "list of products"
 
     def save_model(self, request, obj, form, change):
         differ_obj = []
@@ -101,4 +101,3 @@ class ReservationAdmin(admin.ModelAdmin):
             proccess_reservation(obj, differ_obj, change_status)
         return dev
 
-admin.site.register(Reservation, ReservationAdmin)

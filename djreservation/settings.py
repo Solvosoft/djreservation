@@ -1,4 +1,3 @@
-# encoding: utf-8
 
 '''
 Free as freedom will be 5/10/2016
@@ -6,9 +5,7 @@ Free as freedom will be 5/10/2016
 @author: luisza
 '''
 
-from __future__ import unicode_literals
 from django.conf import settings
-from django.utils import timezone
 from datetime import datetime
 
 TOKENIZE = getattr(settings, 'DJRESERVATION_TOKENIZE', False)

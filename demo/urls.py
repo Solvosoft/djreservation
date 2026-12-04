@@ -14,13 +14,13 @@ Including another URLconf
     2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
 """
 from django.contrib import admin
-from django.urls import path, re_path
+from django.urls import path
 from djreservation import urls as djreservation_urls
 from demoapp.views import home, MyObjectReservation
 
 urlpatterns = [
     path('', home),
     path('admin/', admin.site.urls),
-    re_path(r"^reservation/create/(?P<modelpk>\d+)$",
+    path("reservation/create/<int:modelpk>",
             MyObjectReservation.as_view(), name="myreservation")
 ] + djreservation_urls.urlpatterns

@@ -1,4 +1,3 @@
-# encoding: utf-8
 
 '''
 Free as freedom will be 26/8/2016
@@ -6,17 +5,15 @@ Free as freedom will be 26/8/2016
 @author: luisza
 '''
 
-from __future__ import unicode_literals
 from django.views.generic.list import ListView
 from django.views.generic.edit import CreateView, DeleteView, UpdateView
-from django.urls import re_path
+from django.urls import path
 from django.contrib.auth.decorators import login_required
 from django.urls.base import reverse_lazy
-from django.utils.decorators import method_decorator
 from django.http.response import HttpResponseRedirect
 
 
-class ObjectView(object):
+class ObjectView:
     model = None
     template_name_base = ""
     namespace = ""
@@ -115,10 +112,10 @@ class ObjectView(object):
 
     def get_urls(self):
         return [
-            re_path(r"^list$", self.list, name="objectview_list"),
-            re_path(r"^create$", self.create, name="objectview_create"),
-            re_path(r"^edit/(?P<pk>\d+)$", self.edit, name="objectview_update"),
-            re_path(r"^delete/(?P<pk>\d+)$", self.delete,
+            path("list", self.list, name="objectview_list"),
+            path("create", self.create, name="objectview_create"),
+            path("edit/<int:pk>", self.edit, name="objectview_update"),
+            path("delete/<int:pk>", self.delete,
                 name="objectview_delete"),
         ]
 

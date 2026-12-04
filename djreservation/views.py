@@ -56,7 +56,7 @@ class CreateReservation(LoginRequiredMixin, CreateView):
                 next_url, allowed_hosts={self.request.get_host()},
                 require_https=self.request.is_secure()):
             return next_url
-        return super(CreateReservation, self).get_success_url()
+        return super().get_success_url()
 
     def get_success_view(self):
         response = HttpResponseRedirect(self.get_success_url())
@@ -197,7 +197,7 @@ class SimpleProductReservation(LoginRequiredMixin, CreateView):
 
         self.pk = kwargs.pop('pk')
         self.product_form = self.product_form_class()
-        return super(SimpleProductReservation, self).get(
+        return super().get(
             request, *args, **kwargs
         )
 
@@ -235,7 +235,7 @@ class ProductReservationView(LoginRequiredMixin, CreateView):
             return get_object_or_404(self.base_model, pk=pk)
         except (ValueError, ValidationError):
             # The pk comes from the request and is not of the type of the key.
-            raise Http404()
+            raise Http404() from None
 
     def get_success_view(self):
         return HttpResponseRedirect(self.get_success_url())
@@ -324,7 +324,7 @@ def update_reservation_by_token(request, pk, token, status):
             ReservationToken, reservation=pk, token=token)
     except ValidationError:
         # The url also accepts texts that are not an uuid.
-        raise Http404()
+        raise Http404() from None
     status = int(status)
     status_available = list(dict(Reservation.STATUS).keys())
     if status not in status_available:

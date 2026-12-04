@@ -1,4 +1,3 @@
-# encoding: utf-8
 
 '''
 Free as freedom will be 3/9/2016
@@ -6,7 +5,6 @@ Free as freedom will be 3/9/2016
 @author: luisza
 '''
 
-from __future__ import unicode_literals
 import logging
 
 from .models import Reservation
