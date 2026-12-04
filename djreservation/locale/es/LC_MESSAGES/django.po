@@ -206,3 +206,27 @@ msgstr "Producto eliminado correctamente"
 #: views.py:271
 msgid "Reservation updated successful"
 msgstr "Reservación actualizada correctamente"
+
+#: views.py
+msgid "You have to start a reservation first"
+msgstr "Primero debe iniciar una reservación"
+
+#: templates/djreservation/reservation_token.html
+msgid "Update the reservation"
+msgstr "Actualizar la reservación"
+
+#: templates/djreservation/reservation_token.html
+msgid "New status"
+msgstr "Nuevo estado"
+
+#: templates/djreservation/reservation_token.html
+msgid "Confirm"
+msgstr "Confirmar"
+
+#: templates/djreservation/reservation_list.html
+msgid "No reservations saved yet"
+msgstr "Todavía no hay reservaciones guardadas"
+
+#: templates/djreservation/reservation_confirm.html
+msgid "Delete"
+msgstr "Eliminar"

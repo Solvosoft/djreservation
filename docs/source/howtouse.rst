@@ -9,6 +9,8 @@ Both views inherit from CreateView_. so all verifications and functions are incl
 
 .. _CreateView: https://docs.djangoproject.com/en/1.10/ref/class-based-views/generic-editing/#createview
 
+Both views need a logged user, so set LOGIN_URL in your settings.
+
 The main diferent is the way how the user make a reservation
 
 ProductReservationView:
@@ -33,11 +35,17 @@ Set the urlpatterns in your urls.py
 
 .. code:: python 
 
+	from django.urls import path
+
 	urlpatterns = [
 		...
-		url(r"^reservation/create$", MyObjectReservation.as_view())
+		path("reservation/create/<int:modelpk>", MyObjectReservation.as_view())
 	]
 
+
+If the user did not start a reservation, the view redirects to create it and then returns to the product.
+
+.. note:: If your view uses `ProductForm` directly, pass the available amount from the server with `initial={'available_amount': ...}`. The value sent by the browser is ignored.
 
 SimpleProductReservation:
 ''''''''''''''''''''''''''''
@@ -59,9 +67,11 @@ Set the urlpatterns in your urls.py
 
 .. code:: python 
 
+	from django.urls import path
+
 	urlpatterns = [
 		...
-		url(r"^reservationroom/create/(?<pk>\d+)$", RoomReservation.as_view())
+		path("reservationroom/create/<int:pk>", RoomReservation.as_view())
 	]
 
 

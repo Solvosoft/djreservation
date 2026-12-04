@@ -14,7 +14,7 @@ Example:
 .. code:: python 
 
     from djreservation.contrib.CRUD import ObjectView
-    class TShirt(UserObjectView):
+    class TShirt(ObjectView):
         model = TShirtmodel  # requiered
         template_name_base = "tshirt/tshirt"  # not required but recomendable
         namespace = "tshirt"  # required
@@ -22,13 +22,15 @@ Example:
 
     tshirts = TShirt()
 
-set urlpatterns in urls.py 
+set urlpatterns in urls.py, the name has to be the `namespace` of the class
 
 .. code:: python 
 
+    from django.urls import include, path
+
     urlpatterns = [
         ...
-     url(r'^tshirts/', include(tshirts.get_urls(), namespace="tshirts")),
+        path('tshirts/', include((tshirts.get_urls(), "tshirt"))),
     ]
 
 UserObjectView
@@ -40,7 +42,7 @@ from djreservation.contrib.CRUD import UserObjectView
 
 .. code:: python 
 
-    from djreservation.contrib.CRUD import ObjectView
+    from djreservation.contrib.CRUD import UserObjectView
     class SpeakpropposeCRUD(UserObjectView):
         model = Speakproppose  # requiered
         template_name_base = "tshirt/tshirt"  # not required but recomendable
@@ -49,12 +51,14 @@ from djreservation.contrib.CRUD import UserObjectView
 
     propposes = SpeakpropposeCRUD()
 
-set urlpatterns in urls.py 
+set urlpatterns in urls.py, the name has to be the `namespace` of the class
 
 .. code:: python 
 
+    from django.urls import include, path
+
     urlpatterns = [
         ...
-     url(r'^propposes/', include(propposes.get_urls(), namespace="propposes")),
+        path('propposes/', include((propposes.get_urls(), "proppose"))),
     ]
 

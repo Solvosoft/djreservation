@@ -1,0 +1,21 @@
+{% extends 'base.html' %}
+{% load i18n %}
+
+{% block content %}
+<div class="row">
+	<div class="col-md-8 col-md-offset-2">
+		<h2>{% trans 'Update the reservation' %}</h2>
+		<p>{{ reservation }}</p>
+		<p><strong>{% trans 'New status' %}:</strong> {{ new_status }}</p>
+		<ul class="list-group">
+		{% for product in reservation.product_set.all %}
+			<li class="list-group-item">{{ product }}</li>
+		{% endfor %}
+		</ul>
+		<form method="post">
+			{% csrf_token %}
+			<input type="submit" class="btn btn-success" value="{% trans 'Confirm' %}" />
+		</form>
+	</div>
+</div>
+{% endblock %}

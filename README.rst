@@ -92,11 +92,12 @@ Append django reservation to  urlpatterns
 
 .. code:: python 
 
+	from django.urls import path
 	from djreservation import urls as djreservation_urls
 
 	urlpatterns = [
 		...
-		url(r"^reservation/create/(?P<modelpk>\d+)$", MyObjectReservation.as_view())
+		path("reservation/create/<int:modelpk>", MyObjectReservation.as_view())
 	]
 	urlpatterns += djreservation_urls.urlpatterns
 

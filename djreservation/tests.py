@@ -8,10 +8,10 @@ from django.contrib.auth import get_user_model
 from django.contrib.contenttypes.models import ContentType
 from django.core import mail
 from django.core.management import call_command
-from django.http import Http404, HttpResponse
-from django.test import RequestFactory, TestCase, override_settings
+from django.http import HttpResponse
+from django.test import Client, TestCase, override_settings
 from django.urls import include, path, reverse
-from django.utils import timezone
+from django.utils import timezone, translation
 from django.utils.http import urlencode
 
 from .forms import ProductForm
@@ -42,6 +42,9 @@ def get_urlpatterns():
         path("product/<int:modelpk>", ProductView.as_view(), name="product"),
         path("product", ProductView.as_view(), name="product_no_pk"),
         path("simple/<int:pk>", SimpleView.as_view(), name="simple"),
+        # It is in djreservation.urls only with DJRESERVATION_TOKENIZE.
+        path("token/<int:pk>/<str:token>/<int:status>",
+             update_reservation_by_token, name="token"),
         path("", include("djreservation.urls")),
     ]
 
@@ -187,30 +190,6 @@ class ReservationTests(TestCase):
         target.refresh_from_db()
         self.assertEqual(target.object_id, before + 1)
 
-    def test_token_changes_the_status(self):
-        # The urls of the token only exist with DJRESERVATION_TOKENIZE.
-        for status in (Reservation.ACCEPTED, Reservation.DENIED):
-            mail.outbox.clear()
-            reservation = self.make(status=Reservation.REQUESTED)
-            product = self.make_product(reservation)
-            token = ReservationToken.objects.create(reservation=reservation)
-            request = RequestFactory().get("/")
-            with mock.patch("djreservation.views.messages"):
-                for wrong in ((uuid.uuid4(), str(status)), (token.token, "9")):
-                    with self.assertRaises(Http404):
-                        update_reservation_by_token(
-                            request, str(reservation.pk), *wrong)
-                response = update_reservation_by_token(
-                    request, str(reservation.pk), str(token.token),
-                    str(status))
-            self.assertEqual(response.status_code, 302)
-            reservation.refresh_from_db()
-            product.refresh_from_db()
-            self.assertEqual(reservation.status, status)
-            self.assertEqual(product.borrowed, status == Reservation.ACCEPTED)
-            self.assertEqual(len(mail.outbox), 1)
-            self.assertFalse(ReservationToken.objects.exists())
-
     def test_admin_search(self):
         self.user.first_name = "Ana"
         self.user.save()
@@ -346,3 +325,50 @@ class ProductViewsTests(TestCase):
              "reserved_end_date": "2030-01-02 10:00"})
         self.assertEqual(response.status_code, 200)
         self.assertFalse(Reservation.objects.exists())
+
+    def test_token(self):
+        self.client.logout()
+        for status in (Reservation.ACCEPTED, Reservation.DENIED):
+            mail.outbox.clear()
+            reservation = self.start_reservation()
+            Reservation.objects.filter(pk=reservation.pk).update(
+                status=Reservation.REQUESTED)
+            product = Product.objects.create(
+                reservation=reservation, amount=1, amount_field="pk",
+                content_object=self.item)
+            token = ReservationToken.objects.create(reservation=reservation)
+            url = reverse("token", args=[reservation.pk, token.token, status])
+
+            # Opening the link, like a scanner of emails does, changes nothing
+            response = self.client.get(url)
+            self.assertContains(
+                response, dict(Reservation.STATUS)[status])
+            self.assertIn("no-store", response.headers["Cache-Control"])
+            self.assertEqual(self.client.head(url).status_code, 200)
+            self.assertEqual(self.client.put(url).status_code, 405)
+            self.assertEqual(Client(enforce_csrf_checks=True).post(
+                url).status_code, 403)
+            for args in ((reservation.pk, uuid.uuid4(), status),
+                         (reservation.pk, "abc", status),
+                         (reservation.pk, token.token, 9)):
+                wrong = reverse("token", args=args)
+                self.assertEqual(self.client.get(wrong).status_code, 404)
+                self.assertEqual(self.client.post(wrong).status_code, 404)
+            reservation.refresh_from_db()
+            self.assertEqual(reservation.status, Reservation.REQUESTED)
+            self.assertEqual(mail.outbox, [])
+
+            self.assertEqual(self.client.post(url).status_code, 302)
+            reservation.refresh_from_db()
+            product.refresh_from_db()
+            self.assertEqual(reservation.status, status)
+            self.assertEqual(product.borrowed, status == Reservation.ACCEPTED)
+            self.assertEqual(len(mail.outbox), 1)
+            self.assertEqual(self.client.get(url).status_code, 404)
+
+    def test_spanish(self):
+        with translation.override("es"):
+            for text in ("You have to start a reservation first",
+                         "Update the reservation", "New status", "Confirm",
+                         "No reservations saved yet"):
+                self.assertNotEqual(translation.gettext(text), text)

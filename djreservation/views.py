@@ -9,7 +9,8 @@ from .forms import ProductForm, ReservationForm
 from django.http.response import HttpResponseRedirect, Http404
 from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme, urlencode
-from django.views.decorators.http import require_POST
+from django.views.decorators.cache import never_cache
+from django.views.decorators.http import require_http_methods, require_POST
 
 from django.utils.translation import gettext_lazy as _
 from .email import send_reservation_email
@@ -280,15 +281,28 @@ def deleteProduct(request, pk):
     return redirect(reverse("finish_reservation"))
 
 
+@never_cache
+@require_http_methods(["GET", "HEAD", "POST"])
 def update_reservation_by_token(request, pk, token, status):
-    token_reservation = get_object_or_404(ReservationToken, reservation=pk,
-                                          token=token)
+    try:
+        token_reservation = get_object_or_404(
+            ReservationToken, reservation=pk, token=token)
+    except ValidationError:
+        # The url also accepts texts that are not an uuid.
+        raise Http404()
     status = int(status)
     status_available = list(dict(Reservation.STATUS).keys())
     if status not in status_available:
         raise Http404()
 
     reservation = token_reservation.reservation
+
+    if request.method != "POST":
+        # Programs also open the links of an email (antivirus, previews), so
+        # the status only changes when a person confirms it.
+        return render(request, 'djreservation/reservation_token.html', {
+            'reservation': reservation,
+            'new_status': dict(Reservation.STATUS)[status]})
 
     if status == Reservation.ACCEPTED:
         reservation.product_set.all().update(borrowed=True)
