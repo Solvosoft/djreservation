@@ -1,9 +1,11 @@
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.exceptions import ValidationError
+from django.db import transaction
 from django.shortcuts import render, get_object_or_404,\
     redirect
 from django.views.generic.edit import CreateView
+from .availability import available_amount, lacking_products, lock
 from .models import Product, Reservation, ReservationToken
 from .forms import ProductForm, ReservationForm
 from django.http.response import HttpResponseRedirect, Http404
@@ -94,9 +96,20 @@ def finish_reservation(request):
             {"reservation": request.reservation})
     elif request.method == "POST":
         reservation = request.reservation
-        reservation.status = reservation.REQUESTED
-        # The change of status sends the email (djreservation.signals).
-        reservation.save()
+        with transaction.atomic():
+            lacking = lacking_products(reservation)
+            if not lacking:
+                reservation.status = reservation.REQUESTED
+                # The change of status sends the email
+                # (djreservation.signals).
+                reservation.save()
+        if lacking:
+            for product in lacking:
+                messages.error(request, _(
+                    'There is not enough %(object)s for the dates of the '
+                    'reservation') % {'object': product.content_object or
+                                      _('a deleted object')})
+            return redirect(reverse("finish_reservation"))
         request.reservation = None
         response = render(
             request, 'djreservation/reservation_finished.html')
@@ -144,11 +157,21 @@ class SimpleProductReservation(LoginRequiredMixin, CreateView):
                 'reserved_start_date'] = START_RESERVATION_DATETIME
         return kwargs
 
+    @transaction.atomic
     def form_valid(self, form):
         if not self.product_form.is_valid():
             return self.form_invalid(form)
 
         reservation = form.save(commit=False)
+        if self.max_amount_field:
+            amount = self.product_form.cleaned_data['amount']
+            if amount > available_amount(
+                    lock(self.base_instance), self.max_amount_field,
+                    reservation.reserved_start_date,
+                    reservation.reserved_end_date):
+                self.product_form.add_error(None, _(
+                    "You requested more than product available"))
+                return self.form_invalid(form)
         reservation.user = self.request.user
         reservation.status = Reservation.REQUESTED
         reservation.save()
@@ -217,8 +240,12 @@ class ProductReservationView(LoginRequiredMixin, CreateView):
     def get_success_view(self):
         return HttpResponseRedirect(self.get_success_url())
 
-    def get_available_amount(self):
-        return getattr(self.instance, self.amount_field)
+    def get_available_amount(self, instance=None):
+        reservation = self.request.reservation
+        return available_amount(
+            instance or self.instance, self.amount_field,
+            reservation.reserved_start_date, reservation.reserved_end_date,
+            reservation)
 
     def get_extra_fields(self):
         extra_fields = []
@@ -242,7 +269,15 @@ class ProductReservationView(LoginRequiredMixin, CreateView):
         context["available_amount"] = self.get_available_amount()
         return context
 
+    @transaction.atomic
     def form_valid(self, form):
+        # Again, with the row blocked: other reservation could have taken it
+        # after the form was validated.
+        if form.cleaned_data['amount'] > self.get_available_amount(
+                lock(self.instance)):
+            form.add_error(None, _(
+                "You requested more than product available"))
+            return self.form_invalid(form)
         self.object = Product(
             amount=form.cleaned_data['amount'],
             amount_field=self.amount_field,

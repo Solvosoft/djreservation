@@ -230,3 +230,12 @@ msgstr "Todavía no hay reservaciones guardadas"
 #: templates/djreservation/reservation_confirm.html
 msgid "Delete"
 msgstr "Eliminar"
+
+#: views.py
+#, python-format
+msgid "There is not enough %(object)s for the dates of the reservation"
+msgstr "No hay suficiente %(object)s para las fechas de la reservación"
+
+#: views.py
+msgid "a deleted object"
+msgstr "un objeto eliminado"

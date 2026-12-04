@@ -243,7 +243,9 @@ class ProductViewsTests(TestCase):
         self.user = get_user_model().objects.create_user(
             "u", email="u@example.com", password="p")
         self.client.force_login(self.user)
-        self.item = ContentType.objects.first()
+        # The pk is the stock of the item (amount_field = "pk").
+        self.item = ContentType.objects.order_by("pk")[4]
+        self.stock = self.item.pk
         self.url = reverse("product", args=[self.item.pk])
         self.data = {"amount": 1, "available_amount": self.item.pk,
                      "model_instance": self.item.pk}
@@ -395,3 +397,82 @@ class ProductViewsTests(TestCase):
                          "Update the reservation", "New status", "Confirm",
                          "No reservations saved yet"):
                 self.assertNotEqual(translation.gettext(text), text)
+
+    def other_reservation(self, amount, status=Reservation.REQUESTED,
+                          borrowed=False, days=0):
+        start = timezone.now() + timedelta(days)
+        reservation = Reservation.objects.create(
+            user=get_user_model().objects.create_user(str(uuid.uuid4())),
+            reserved_start_date=start,
+            reserved_end_date=start + timedelta(1))
+        Reservation.objects.filter(pk=reservation.pk).update(status=status)
+        Product.objects.create(reservation=reservation, amount=amount,
+                               amount_field="pk", content_object=self.item,
+                               borrowed=borrowed)
+
+    def add(self, amount):
+        return self.client.post(self.url, dict(self.data, amount=amount))
+
+    def test_the_cart_does_not_exceed_the_stock(self):
+        reservation = self.start_reservation()
+        self.assertEqual(self.add(self.stock - 1).status_code, 302)
+        self.assertContains(self.add(2),
+                            "You requested more than product available")
+        self.assertEqual(self.add(1).status_code, 302)
+        self.assertEqual(self.client.get(self.url).context["available_amount"],
+                         0)
+        self.assertEqual(reservation.product_set.count(), 2)
+
+    def test_other_reservations_hold_the_stock(self):
+        self.start_reservation()
+        self.other_reservation(1)
+        self.other_reservation(1, Reservation.ACCEPTED, borrowed=True)
+        # They do not hold: other dates, denied, returned, being built, and
+        # products not approved of an accepted reservation.
+        self.other_reservation(self.stock, days=5)
+        for status in (Reservation.DENIED, Reservation.RETURNED,
+                       Reservation.BUILDING):
+            self.other_reservation(self.stock, status, borrowed=True)
+        self.other_reservation(self.stock, Reservation.ACCEPTED)
+        self.assertEqual(self.client.get(self.url).context["available_amount"],
+                         self.stock - 2)
+        self.assertContains(self.add(self.stock - 1),
+                            "You requested more than product available")
+        self.assertEqual(self.add(self.stock - 2).status_code, 302)
+
+    def test_finish_checks_the_stock_again(self):
+        reservation = self.start_reservation()
+        self.assertEqual(self.add(self.stock).status_code, 302)
+        # Other user finished first.
+        self.other_reservation(1)
+        response = self.client.post(reverse("finish_reservation"))
+        self.assertRedirects(response, reverse("finish_reservation"),
+                             fetch_redirect_response=False)
+        reservation.refresh_from_db()
+        self.assertEqual(reservation.status, Reservation.BUILDING)
+        self.assertEqual(mail.outbox, [])
+        self.assertIn(str(self.item), str(list(
+            response.wsgi_request._messages)))
+        Product.objects.exclude(reservation=reservation).delete()
+        self.assertEqual(
+            self.client.post(reverse("finish_reservation")).status_code, 200)
+        reservation.refresh_from_db()
+        self.assertEqual(reservation.status, Reservation.REQUESTED)
+
+    def test_simple_reservation_checks_the_dates(self):
+        url = reverse("simple", args=[self.item.pk])
+        self.other_reservation(self.stock - 1, days=10)
+        start = timezone.localtime() + timedelta(10)
+        data = dict(self.data, amount=2,
+                    reserved_start_date=start.strftime("%Y-%m-%d %H:%M"),
+                    reserved_end_date=(start + timedelta(hours=2)).strftime(
+                        "%Y-%m-%d %H:%M"))
+        self.assertContains(self.client.post(url, data),
+                            "You requested more than product available")
+        self.assertEqual(Reservation.objects.filter(user=self.user).count(), 0)
+        later = start + timedelta(5)
+        data.update(reserved_start_date=later.strftime("%Y-%m-%d %H:%M"),
+                    reserved_end_date=(later + timedelta(hours=2)).strftime(
+                        "%Y-%m-%d %H:%M"))
+        self.assertEqual(self.client.post(url, data).status_code, 302)
+        self.assertEqual(Reservation.objects.filter(user=self.user).count(), 1)

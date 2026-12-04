@@ -47,6 +47,15 @@ If the user did not start a reservation, the view redirects to create it and the
 
 .. note:: If your view uses `ProductForm` directly, pass the available amount from the server with `initial={'available_amount': ...}`. The value sent by the browser is ignored.
 
+Available amount
+''''''''''''''''''
+
+The `amount_field` of your model is the amount in hand: the admin subtracts the products when a reservation is borrowed and adds them back when it is returned.
+
+Until the loan the amount is held, for the dates of the reservation, by the products of requested reservations, by the approved products of accepted reservations and by what the user already has in the reservation that is building. A user can only reserve the rest. It is checked when the product is added and again when the reservation is finished; the row of the object is locked meanwhile so two users do not take the same amount.
+
+`SimpleProductReservation` does the same with `max_amount_field`.
+
 SimpleProductReservation:
 ''''''''''''''''''''''''''''
 In this approach you can reserve a product for a period of time, like a room in a hotel. 
