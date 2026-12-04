@@ -1,5 +1,6 @@
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.mixins import LoginRequiredMixin
+from django.core.exceptions import ValidationError
 from django.shortcuts import render, get_object_or_404,\
     redirect
 from django.views.generic.edit import CreateView
@@ -7,7 +8,7 @@ from .models import Product, Reservation, ReservationToken
 from .forms import ProductForm, ReservationForm
 from django.http.response import HttpResponseRedirect, Http404
 from django.urls import reverse
-from django.utils.http import url_has_allowed_host_and_scheme
+from django.utils.http import url_has_allowed_host_and_scheme, urlencode
 from django.views.decorators.http import require_POST
 
 from django.utils.translation import gettext_lazy as _
@@ -93,9 +94,9 @@ def finish_reservation(request):
     elif request.method == "POST":
         reservation = request.reservation
         reservation.status = reservation.REQUESTED
+        # The change of status sends the email (djreservation.signals).
         reservation.save()
         request.reservation = None
-        send_reservation_email(reservation, request.user)
         response = render(
             request, 'djreservation/reservation_finished.html')
         set_reservation_cookie(request, response, "0")
@@ -103,7 +104,7 @@ def finish_reservation(request):
     return response
 
 
-class SimpleProductReservation(CreateView):
+class SimpleProductReservation(LoginRequiredMixin, CreateView):
     model = Reservation
     form_class = ReservationForm
     success_url = "/"
@@ -191,13 +192,29 @@ class SimpleProductReservation(CreateView):
         return HttpResponseRedirect(self.get_success_url())
 
 
-class ProductReservationView(CreateView):
+class ProductReservationView(LoginRequiredMixin, CreateView):
     model = Product
     base_model = None
     amount_field = None
-    extra_display_field = None
+    extra_display_field = ()
     form_class = ProductForm
     success_url = "/"
+
+    def dispatch(self, request, *args, **kwargs):
+        if request.user.is_authenticated and getattr(
+                request, 'reservation', None) is None:
+            messages.info(request, _('You have to start a reservation first'))
+            return redirect("%s?%s" % (
+                reverse("add_user_reservation"),
+                urlencode({'next': request.get_full_path()})))
+        return super().dispatch(request, *args, **kwargs)
+
+    def get_instance(self, pk):
+        try:
+            return get_object_or_404(self.base_model, pk=pk)
+        except (ValueError, ValidationError):
+            # The pk comes from the request and is not of the type of the key.
+            raise Http404()
 
     def get_success_view(self):
         return HttpResponseRedirect(self.get_success_url())
@@ -246,19 +263,12 @@ class ProductReservationView(CreateView):
         return kwargs
 
     def get(self, request, *args, **kwargs):
-        if "modelpk" in kwargs:
-            model_pk = kwargs.pop("modelpk")
-            self.instance = self.base_model.objects.get(pk=model_pk)
+        self.instance = self.get_instance(kwargs.pop("modelpk", None))
         return CreateView.get(self, request, *args, **kwargs)
 
     def post(self, request, *args, **kwargs):
-        if "modelpk" in kwargs:
-            model_pk = kwargs.pop("modelpk")
-            self.instance = self.base_model.objects.get(pk=model_pk)
-        elif "model_instance" in request.POST:
-            self.instance = self.base_model.objects.get(
-                pk=request.POST.get("model_instance"))
-
+        self.instance = self.get_instance(
+            kwargs.pop("modelpk", None) or request.POST.get("model_instance"))
         return CreateView.post(self, request, *args, **kwargs)
 
 

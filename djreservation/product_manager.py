@@ -57,7 +57,7 @@ def returned_reservation(instance, differ_obj, change_status):
     if change_status:
         query = instance.product_set.filter(borrowed=True)
     else:
-        query = instance.product_set.filter(pk_in=differ_obj, borrowed=True)
+        query = instance.product_set.filter(pk__in=differ_obj, borrowed=True)
 
     for product in query:
         ref_obj = product.content_object

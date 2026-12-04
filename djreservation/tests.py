@@ -7,11 +7,41 @@ from django.contrib.auth import get_user_model
 from django.contrib.contenttypes.models import ContentType
 from django.core import mail
 from django.core.management import call_command
-from django.test import TestCase
-from django.urls import reverse
+from django.http import HttpResponse
+from django.test import TestCase, override_settings
+from django.urls import include, path, reverse
 from django.utils import timezone
+from django.utils.http import urlencode
 
 from .models import Product, Reservation
+from .product_manager import returned_reservation
+from .register import ModelsRegistered
+from .views import ProductReservationView, SimpleProductReservation
+
+# The reserved objects of these tests are content types: any model with a
+# number is enough.
+
+class ProductView(ProductReservationView):
+    base_model = ContentType
+    amount_field = "pk"
+    extra_display_field = ["model"]
+
+
+class SimpleView(SimpleProductReservation):
+    base_model = ContentType
+    amount_field = "pk"
+    max_amount_field = "pk"
+
+
+def get_urlpatterns():
+    return [
+        path("", lambda request: HttpResponse("home")),
+        path("product/<int:modelpk>", ProductView.as_view(), name="product"),
+        path("product", ProductView.as_view(), name="product_no_pk"),
+        path("simple/<int:pk>", SimpleView.as_view(), name="simple"),
+        path("", include("djreservation.urls")),
+    ]
+
 
 
 class ReservationTests(TestCase):
@@ -48,6 +78,7 @@ class ReservationTests(TestCase):
             reverse("finish_reservation")).status_code, 200)
         reservation.refresh_from_db()
         self.assertEqual(reservation.status, Reservation.REQUESTED)
+        self.assertEqual(len(mail.outbox), 1)
         self.assertEqual(mail.outbox[0].to, ["u@example.com"])
         self.assertTrue(mail.outbox[0].alternatives)
 
@@ -139,3 +170,109 @@ class ReservationTests(TestCase):
                     reverse("admin:djreservation_reservation_change",
                             args=[reservation.pk])):
             self.assertEqual(self.client.get(url).status_code, 200, url)
+
+    def test_returned_products_give_back_the_amount(self):
+        reservation = self.make(status=Reservation.RETURNED)
+        product = self.make_product(reservation)
+        Product.objects.update(borrowed=True, amount_field="object_id")
+        target = self.make_product(reservation)
+        Product.objects.filter(pk=product.pk).update(
+            content_type=ContentType.objects.get_for_model(Product),
+            object_id=target.pk)
+        before = target.object_id
+        returned_reservation(reservation, [str(product.pk)], False)
+        target.refresh_from_db()
+        self.assertEqual(target.object_id, before + 1)
+
+
+@override_settings(ROOT_URLCONF=tuple(get_urlpatterns()))
+class ProductViewsTests(TestCase):
+
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(
+            "u", email="u@example.com", password="p")
+        self.client.force_login(self.user)
+        self.item = ContentType.objects.first()
+        self.url = reverse("product", args=[self.item.pk])
+        self.data = {"amount": 1, "available_amount": self.item.pk,
+                     "model_instance": self.item.pk}
+
+    def start_reservation(self):
+        reservation = Reservation.objects.create(
+            user=self.user, reserved_end_date=timezone.now() + timedelta(1))
+        self.client.cookies["reservation"] = str(reservation.pk)
+        return reservation
+
+    def test_product_needs_login(self):
+        self.client.logout()
+        for response in (self.client.get(self.url),
+                         self.client.post(self.url, self.data)):
+            self.assertEqual(response.status_code, 302)
+            self.assertIn("/login/", response.headers["Location"])
+        self.assertFalse(Product.objects.exists())
+
+    def test_product_needs_a_started_reservation(self):
+        for response in (self.client.get(self.url),
+                         self.client.post(self.url, self.data)):
+            self.assertRedirects(
+                response, reverse("add_user_reservation") + "?" +
+                urlencode({"next": self.url}), fetch_redirect_response=False)
+        self.assertFalse(Product.objects.exists())
+
+    def test_product_is_added(self):
+        reservation = self.start_reservation()
+        self.assertEqual(self.client.get(self.url).status_code, 200)
+        self.assertEqual(
+            self.client.post(self.url, self.data).status_code, 302)
+        self.assertEqual(
+            self.client.post(reverse("product_no_pk"),
+                             self.data).status_code, 302)
+        self.assertEqual(
+            [p.content_object for p in reservation.product_set.all()],
+            [self.item] * 2)
+
+    def test_missing_object_is_404(self):
+        self.start_reservation()
+        missing = reverse("product", args=[999999])
+        self.assertEqual(self.client.get(missing).status_code, 404)
+        self.assertEqual(
+            self.client.post(missing, self.data).status_code, 404)
+        no_pk = reverse("product_no_pk")
+        self.assertEqual(self.client.get(no_pk).status_code, 404)
+        for value in ("999999", "x", ""):
+            self.assertEqual(self.client.post(
+                no_pk, dict(self.data, model_instance=value)).status_code, 404)
+
+    def test_registered_models(self):
+        registry = ModelsRegistered()
+        registry.register(ContentType, "pk", ["model"])
+        registry.register(Product, "amount")
+        self.assertEqual(ModelsRegistered().get_urls(), [])
+        urls = registry.get_urls()
+        self.assertEqual(
+            [u.name for u in urls],
+            ["reserve_product_contenttypes_ContentType",
+             "reserve_product_djreservation_Product"])
+        self.start_reservation()
+        with override_settings(ROOT_URLCONF=tuple(get_urlpatterns() + urls)):
+            url = reverse(urls[0].name, args=[self.item.pk])
+            self.assertEqual(self.client.get(url).status_code, 200)
+            self.assertEqual(
+                self.client.post(url, self.data).status_code, 302)
+        self.assertEqual(Product.objects.get().content_object, self.item)
+
+    def test_simple_reservation(self):
+        url = reverse("simple", args=[self.item.pk])
+        data = dict(self.data, reserved_start_date="2030-01-01 10:00",
+                    reserved_end_date="2030-01-02 10:00")
+        self.client.logout()
+        for response in (self.client.get(url), self.client.post(url, data)):
+            self.assertEqual(response.status_code, 302)
+            self.assertIn("/login/", response.headers["Location"])
+        self.assertFalse(Reservation.objects.exists())
+        self.client.force_login(self.user)
+        self.assertEqual(self.client.get(url).status_code, 200)
+        self.assertEqual(self.client.post(url, data).status_code, 302)
+        self.assertEqual(Reservation.objects.get().status,
+                         Reservation.REQUESTED)
+        self.assertEqual(len(mail.outbox), 1)
