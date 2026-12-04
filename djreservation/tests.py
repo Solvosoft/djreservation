@@ -1,4 +1,6 @@
 import importlib
+import os
+import tempfile
 import uuid
 from datetime import timedelta
 from smtplib import SMTPServerDisconnected
@@ -189,6 +191,27 @@ class ReservationTests(TestCase):
         returned_reservation(reservation, [str(product.pk)], False)
         target.refresh_from_db()
         self.assertEqual(target.object_id, before + 1)
+
+    def test_create_with_explicit_pk(self):
+        self.assertEqual(self.make(pk=1234).pk, 1234)
+        self.assertEqual(mail.outbox, [])
+
+    def test_loaddata(self):
+        reservation = self.make(status=Reservation.ACCEPTED)
+        with tempfile.TemporaryDirectory() as folder:
+            fixture = os.path.join(folder, "reservations.json")
+            call_command("dumpdata", "djreservation.reservation",
+                         output=fixture, verbosity=0)
+            # In a database without the reservation and over another status:
+            # restoring data does not send emails.
+            Reservation.objects.all().delete()
+            call_command("loaddata", fixture, verbosity=0)
+            Reservation.objects.update(status=Reservation.REQUESTED)
+            call_command("loaddata", fixture, verbosity=0)
+        self.assertEqual(Reservation.objects.get().pk, reservation.pk)
+        self.assertEqual(Reservation.objects.get().status,
+                         Reservation.ACCEPTED)
+        self.assertEqual(mail.outbox, [])
 
     def test_admin_search(self):
         self.user.first_name = "Ana"

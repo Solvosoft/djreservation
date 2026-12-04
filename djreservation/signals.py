@@ -17,11 +17,13 @@ from djreservation.models import Reservation
 @receiver(pre_save, sender=Reservation)
 def update_product_related(sender, **kwargs):
     instance = kwargs['instance']
-    if instance.pk is None:
+    # raw: loaddata is restoring data, nobody changed the status.
+    if kwargs.get('raw') or instance.pk is None:
         return
     status = sender.objects.filter(
-        pk=instance.pk).values('status')[0]['status']
-    if instance.status == status:
+        pk=instance.pk).values_list('status', flat=True).first()
+    # None: a new reservation with an explicit pk.
+    if status is None or instance.status == status:
         return
 
     send_reservation_email(instance, instance.user)
