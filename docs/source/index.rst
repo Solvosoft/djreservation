@@ -6,7 +6,7 @@
 Welcome to djreservation's documentation!
 =========================================
 
-  .. image:: https://github.com/luisza/djreservation/blob/master/demo/img/ReserveObject.png?raw=true
+  .. image:: https://github.com/Solvosoft/djreservation/blob/master/demo/img/ReserveObject.png?raw=true
 
 Contents:
 

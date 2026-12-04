@@ -38,7 +38,7 @@ setup(
     description='Powerful and dinamic reservation system in django.',
     long_description=README,
     long_description_content_type='text/x-rst',
-    url='https://github.com/luisza/djreservation',
+    url='https://github.com/Solvosoft/djreservation',
     license='GNU General Public License v3 (GPLv3)',
     platforms=['OS Independent'],
     classifiers=CLASSIFIERS,

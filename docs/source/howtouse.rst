@@ -92,4 +92,4 @@ djreservation require a template 'base.html' with the follow blocks
 
 you can overwrite wathever template you want base in `app templates`_
 
-.. _app templates: https://github.com/luisza/djreservation/blob/master/djreservation/templates/
+.. _app templates: https://github.com/Solvosoft/djreservation/blob/master/djreservation/templates/
